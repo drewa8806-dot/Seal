@@ -24,6 +24,7 @@ import com.junkfood.seal.util.FileUtil
 import com.junkfood.seal.util.NotificationUtil
 import com.junkfood.seal.util.PreferenceUtil
 import com.junkfood.seal.util.VideoInfo
+import com.junkfood.seal.util.isRateLimitError
 import com.yausername.youtubedl_android.YoutubeDL
 import kotlin.collections.component1
 import kotlin.collections.component2
@@ -40,7 +41,7 @@ import org.koin.core.component.KoinComponent
 
 private const val TAG = "DownloaderV2"
 
-private const val MAX_CONCURRENCY = 3
+private const val MAX_CONCURRENCY = 2
 
 interface DownloaderV2 {
     fun getTaskStateMap(): SnapshotStateMap<Task, Task.State>
@@ -158,11 +159,23 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
     }
 
     override fun enqueue(task: Task) {
-        taskStateMap +=
-            task to Task.State(Idle, null, Task.ViewState(url = task.url, title = task.url))
+        enqueue(task, Task.State(Idle, null, Task.ViewState(url = task.url, title = task.url)))
     }
 
     override fun enqueue(task: Task, state: Task.State) {
+        // Deduplicate bursts: a task with the same normalized id replaces only finished/error states.
+        val existing = taskStateMap.keys.firstOrNull { it.id == task.id }
+        if (existing != null) {
+            val existingState = taskStateMap[existing]?.downloadState
+            if (
+                existingState !is Completed &&
+                    existingState !is Error &&
+                    existingState !is Canceled
+            ) {
+                return
+            }
+            taskStateMap.remove(existing)
+        }
         taskStateMap += task to state
     }
 
@@ -215,24 +228,26 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
     private val Task.notificationId: Int
         get() = id.hashCode()
 
-    /** Processes pending tasks, prioritizing downloads. */
+    /** Processes pending tasks, prioritizing downloads and filling all free worker slots. */
     private fun doYourWork() {
-        if (taskStateMap.countRunning() >= MAX_CONCURRENCY) return
-
-        taskStateMap.entries
-            .sortedBy { (_, state) -> state.downloadState }
-            .firstOrNull { (_, state) ->
-                state.downloadState == ReadyWithInfo || state.downloadState == Idle
+        var running = taskStateMap.countRunning()
+        while (running < MAX_CONCURRENCY) {
+            val next =
+                taskStateMap.entries
+                    .sortedBy { (_, state) -> state.downloadState }
+                    .firstOrNull { (_, state) ->
+                        state.downloadState == ReadyWithInfo || state.downloadState == Idle
+                    } ?: break
+            val (task, state) = next
+            when (state.downloadState) {
+                Idle -> task.prepare()
+                ReadyWithInfo -> task.download()
+                else -> break
             }
-            ?.let { (task, state) ->
-                when (state.downloadState) {
-                    Idle -> task.prepare()
-                    ReadyWithInfo -> task.download()
-                    else -> {
-                        throw IllegalStateException()
-                    }
-                }
-            }
+            val updatedRunning = taskStateMap.countRunning()
+            if (updatedRunning <= running) break
+            running = updatedRunning
+        }
     }
 
     private fun Task.prepare() {
@@ -269,13 +284,19 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                         task.downloadState = Error(throwable = throwable, action = FetchInfo)
                         NotificationUtil.notifyError(
                             title = viewState.title,
-                            textId = R.string.download_error_msg,
+                            textId =
+                                if (throwable.isRateLimitError()) R.string.rate_limit_error_msg
+                                else R.string.download_error_msg,
                             notificationId = notificationId,
                             report = throwable.stackTraceToString(),
                         )
                     }
             }
-            .also { job -> downloadState = FetchingInfo(job = job, taskId = id) }
+            .also { job ->
+                if (downloadState == Idle) {
+                    downloadState = FetchingInfo(job = job, taskId = id)
+                }
+            }
     }
 
     private fun Task.download() {
@@ -340,13 +361,19 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                         downloadState = Error(throwable = throwable, action = Download)
                         NotificationUtil.notifyError(
                             title = viewState.title,
-                            textId = R.string.fetch_info_error_msg,
+                            textId =
+                                if (throwable.isRateLimitError()) R.string.rate_limit_error_msg
+                                else R.string.fetch_info_error_msg,
                             notificationId = notificationId,
                             report = throwable.stackTraceToString(),
                         )
                     }
             }
-            .also { job -> downloadState = Running(job = job, taskId = id) }
+            .also { job ->
+                if (downloadState == ReadyWithInfo) {
+                    downloadState = Running(job = job, taskId = id)
+                }
+            }
     }
 
     private fun Task.cancelImpl(): Boolean {
@@ -430,7 +457,9 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                         downloadState = Error(throwable = throwable, action = Download)
                         NotificationUtil.notifyError(
                             title = viewState.title,
-                            textId = R.string.fetch_info_error_msg,
+                            textId =
+                                if (throwable.isRateLimitError()) R.string.rate_limit_error_msg
+                                else R.string.fetch_info_error_msg,
                             notificationId = notificationId,
                             report = throwable.stackTraceToString(),
                         )
@@ -448,6 +477,10 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                         )
                     }
             }
-            .also { downloadState = Running(job = it, taskId = id) }
+            .also { job ->
+                if (downloadState == Idle) {
+                    downloadState = Running(job = job, taskId = id)
+                }
+            }
     }
 }

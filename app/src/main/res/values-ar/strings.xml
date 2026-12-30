@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="app_name">لقطة</string>
+    <string name="service_title">لقطة ينزّل الآن…</string>
+    <string name="developer_signature">تم الإنشاء بواسطة يوسف محمود</string>
+    <string name="rate_limit_error_msg">طلبات كثيرة جدًا (HTTP 429). انتظر دقيقة، أو شغّل وضع الطيران وأطفئه على بيانات الجوال، أو انتقل إلى شبكة أخرى.</string>
+    <string name="rate_limit_short">تجاوز الحد (429) — انتظر دقيقة أو غيّر الشبكة</string>
     <string name="extract_audio">حفظ كملف صوت</string>
     <string name="create_thumbnail">تنزيل الصورة المصغرة</string>
     <string name="download_settings_desc">عام، التنسيق، أمر مخصص</string>
@@ -52,7 +57,7 @@
     <string name="preferred_format_desc">التنسيق المُفضل في حال توفر عدة خيارات</string>
     <string name="video_format">صيغة الفيديو</string>
     <string name="convert_audio">تحويل</string>
-    <string name="start_download">تحميل</string>
+    <string name="start_download">تحميل الآن</string>
     <string name="user_guide">دليل المستخدم</string>
     <string name="open_settings">افتح الإعدادات</string>
     <string name="paste_desc">انقر فوق «لصق» للحصول على رابط الفيديو من الحافظة الخاصة بك.</string>

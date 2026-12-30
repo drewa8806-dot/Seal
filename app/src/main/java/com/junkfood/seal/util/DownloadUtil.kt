@@ -107,7 +107,7 @@ object DownloadUtil {
                         enableProxy(proxyUrl)
                     }
                     if (forceIpv4) {
-                        addOption("-4")
+                        addOption("--force-ipv4")
                     }
                     if (cookies) {
                         enableCookies(userAgentString)
@@ -143,6 +143,25 @@ object DownloadUtil {
         taskKey: String? = null,
         preferences: DownloadPreferences = DownloadPreferences.createFromPreferences(),
     ): Result<VideoInfo> {
+        val normalizedUrl = url.normalizeUrl()
+        val cacheKey = "$normalizedUrl|$playlistIndex|${preferences.hashCode()}"
+        return MetadataCache.getOrFetch(cacheKey) {
+            fetchVideoInfoFromUrlUncached(
+                url = normalizedUrl,
+                playlistIndex = playlistIndex,
+                taskKey = taskKey,
+                preferences = preferences,
+            )
+        }
+    }
+
+    @CheckResult
+    private fun fetchVideoInfoFromUrlUncached(
+        url: String,
+        playlistIndex: Int? = null,
+        taskKey: String? = null,
+        preferences: DownloadPreferences = DownloadPreferences.createFromPreferences(),
+    ): Result<VideoInfo> {
         with(preferences) {
             val request =
                 YoutubeDLRequest(url).apply {
@@ -161,7 +180,7 @@ object DownloadUtil {
                         enableProxy(proxyUrl)
                     }
                     if (forceIpv4) {
-                        addOption("-4")
+                        addOption("--force-ipv4")
                     }
                     /*            if (debug) {
                         addOption("-v")
@@ -695,7 +714,7 @@ object DownloadUtil {
                         enableProxy(proxyUrl)
                     }
                     if (forceIpv4) {
-                        addOption("-4")
+                        addOption("--force-ipv4")
                     }
                     if (debug) {
                         addOption("-v")

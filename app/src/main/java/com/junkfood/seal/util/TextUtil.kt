@@ -81,7 +81,10 @@ fun String?.toHttpsUrl(): String =
     this?.run { if (matches(Regex("^(http:).*"))) replaceFirst("http", "https") else this } ?: ""
 
 fun matchUrlFromClipboard(string: String, isMatchingMultiLink: Boolean = false): String {
-    findURLsFromString(string, !isMatchingMultiLink).joinToString(separator = "\n").run {
+    findURLsFromString(string, !isMatchingMultiLink)
+        .map { it.normalizeUrl() }
+        .joinToString(separator = "\n")
+        .run {
         if (isEmpty()) ToastUtil.makeToast(R.string.paste_fail_msg)
         else ToastUtil.makeToast(R.string.paste_msg)
         return this
@@ -89,11 +92,74 @@ fun matchUrlFromClipboard(string: String, isMatchingMultiLink: Boolean = false):
 }
 
 fun matchUrlFromSharedText(s: String): String {
-    findURLsFromString(s, true).joinToString(separator = "\n").run {
+    findURLsFromString(s, true)
+        .map { it.normalizeUrl() }
+        .joinToString(separator = "\n")
+        .run {
         if (isEmpty()) ToastUtil.makeToast(R.string.share_fail_msg)
         //            else makeToast(R.string.share_success_msg)
         return this
     }
+}
+
+private val TRACKING_QUERY_KEYS =
+    setOf("mibextid", "igsh", "igshid", "fbclid", "si", "feature")
+
+/**
+ * Remove tracking query parameters while keeping canonical identifiers (for example YouTube `v`,
+ * Facebook `watch?v=` and `/reel/` paths).
+ */
+fun String.normalizeUrl(): String {
+    val trimmed = trim()
+    if (!trimmed.startsWith("http://", ignoreCase = true) &&
+        !trimmed.startsWith("https://", ignoreCase = true)
+    ) {
+        return trimmed
+    }
+    val hashIndex = trimmed.indexOf('#')
+    val withoutFragment = if (hashIndex >= 0) trimmed.substring(0, hashIndex) else trimmed
+    val fragment = if (hashIndex >= 0) trimmed.substring(hashIndex) else ""
+    val queryIndex = withoutFragment.indexOf('?')
+    if (queryIndex < 0) return trimmed
+
+    val base = withoutFragment.substring(0, queryIndex)
+    val parts = withoutFragment.substring(queryIndex + 1).split("&")
+    val kept =
+        parts.filter { part ->
+            val key = part.substringBefore("=").trim().lowercase()
+            key.isNotEmpty() &&
+                key !in TRACKING_QUERY_KEYS &&
+                !key.startsWith("utm_")
+        }
+    if (kept.size == parts.size) return trimmed
+    val query = if (kept.isEmpty()) "" else "?" + kept.joinToString("&")
+    return base + query + fragment
+}
+
+fun Throwable.isRateLimitError(): Boolean {
+    val text = message.orEmpty()
+    return text.contains("429") ||
+        text.contains("too many requests", ignoreCase = true) ||
+        text.contains("rate limit", ignoreCase = true) ||
+        text.contains("rate-limit", ignoreCase = true)
+}
+
+data class DownloadProgressInfo(val speed: String, val eta: String)
+
+fun parseDownloadProgress(text: String): DownloadProgressInfo {
+    val speed =
+        Regex("at\\s+~?([0-9.,]+\\s*[KMGTP]?i?B/s)", RegexOption.IGNORE_CASE)
+            .find(text)
+            ?.groupValues
+            ?.getOrNull(1)
+            .orEmpty()
+    val eta =
+        Regex("ETA\\s+([0-9:]+)", RegexOption.IGNORE_CASE)
+            .find(text)
+            ?.groupValues
+            ?.getOrNull(1)
+            .orEmpty()
+    return DownloadProgressInfo(speed = speed, eta = eta)
 }
 
 fun Number?.toBitrateText(): String {

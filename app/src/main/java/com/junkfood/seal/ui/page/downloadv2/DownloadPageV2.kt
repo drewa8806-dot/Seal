@@ -461,6 +461,7 @@ fun DownloadPageImplV2(
                                 VideoCardV2(
                                     modifier = Modifier.padding(bottom = 20.dp).padding(),
                                     viewState = this,
+                                    downloadState = state.downloadState,
                                     actionButton = {
                                         ActionButton(
                                             modifier = Modifier,
@@ -489,6 +490,7 @@ fun DownloadPageImplV2(
                             VideoListItem(
                                 modifier = Modifier.padding(bottom = 16.dp),
                                 viewState = state.viewState,
+                                downloadState = state.downloadState,
                                 stateIndicator = {
                                     ListItemStateText(
                                         modifier = Modifier.padding(top = 3.dp),

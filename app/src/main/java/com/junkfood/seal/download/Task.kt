@@ -6,6 +6,7 @@ import com.junkfood.seal.download.Task.ViewState
 import com.junkfood.seal.util.DownloadUtil
 import com.junkfood.seal.util.Format
 import com.junkfood.seal.util.VideoInfo
+import com.junkfood.seal.util.normalizeUrl
 import com.junkfood.seal.util.toHttpsUrl
 import kotlinx.coroutines.Job
 import kotlinx.serialization.Serializable
@@ -21,7 +22,7 @@ private val TypeInfo.id: String
         }
 
 private fun makeId(url: String, type: TypeInfo, preferences: DownloadUtil.DownloadPreferences): String =
-    "${url}_${type.id}_${preferences.hashCode()}"
+    "${url.normalizeUrl()}_${type.id}_${preferences.hashCode()}"
 
 @Serializable
 data class Task(

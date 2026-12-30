@@ -8,6 +8,7 @@ import com.junkfood.seal.download.Task
 import com.junkfood.seal.util.DownloadUtil
 import com.junkfood.seal.util.PlaylistResult
 import com.junkfood.seal.util.VideoInfo
+import com.junkfood.seal.util.normalizeUrl
 import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -178,7 +179,11 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
         urlList: List<String>,
         preferences: DownloadUtil.DownloadPreferences,
     ) {
-        urlList.forEach { downloader.enqueue(Task(url = it, preferences = preferences)) }
+        urlList
+            .map { it.normalizeUrl() }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .forEach { downloader.enqueue(Task(url = it, preferences = preferences)) }
         hideDialog()
     }
 

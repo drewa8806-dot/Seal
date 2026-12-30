@@ -8,6 +8,7 @@ import com.junkfood.seal.util.Format
 import com.junkfood.seal.util.PlaylistResult
 import com.junkfood.seal.util.VideoClip
 import com.junkfood.seal.util.VideoInfo
+import com.junkfood.seal.util.normalizeUrl
 import kotlin.math.roundToInt
 
 object TaskFactory {
@@ -68,7 +69,8 @@ object TaskFactory {
                     }
                 }
 
-        val task = Task(url = info.originalUrl.toString(), preferences = preferences)
+        val task =
+            Task(url = info.originalUrl.toString().normalizeUrl(), preferences = preferences)
         val state =
             Task.State(
                 downloadState = ReadyWithInfo,

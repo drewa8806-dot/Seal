@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name" translatable="false">Seal</string>
+    <string name="app_name">Laqta</string>
     <string name="video_directory">Video folder</string>
     <string name="extract_audio">Save as audio</string>
     <string name="create_thumbnail">Save thumbnail</string>
@@ -85,7 +85,7 @@
     <string name="preferred_format_desc">Preferred format when multiple are provided</string>
     <string name="video_format">Video format</string>
     <string name="convert_audio">Convert</string>
-    <string name="start_download">Download</string>
+    <string name="start_download">Download now</string>
     <string name="close">Close</string>
     <string name="close_never_show_again">Don\'t show up again</string>
     <string name="user_guide">User guide</string>
@@ -133,7 +133,7 @@
     <string name="permission_issue_desc">Directories outside Download/ and Documents/ are not supported</string>
     <string name="battery_configuration">Battery configuration</string>
     <string name="battery_configuration_desc">Ignore battery optimization for this app to download in the background</string>
-    <string name="service_title">Seal is downloading…</string>
+    <string name="service_title">Laqta is downloading…</string>
     <string name="unknown_error">Unknown error</string>
     <string name="translate">Translate</string>
     <string name="translate_desc">Help translate this app on Hosted Weblate</string>
@@ -151,6 +151,9 @@
     <string name="github_issue">GitHub issue</string>
     <string name="github_issue_desc">Submit an issue for bug report or feature request</string>
     <string name="info_copied">Info copied to clipboard</string>
+    <string name="developer_signature">تم الإنشاء بواسطة يوسف محمود</string>
+    <string name="rate_limit_error_msg">Too many requests (HTTP 429). Wait 1 minute, toggle Airplane mode on mobile data, or switch to another network.</string>
+    <string name="rate_limit_short">Rate limit (429) — wait 1 minute or switch network</string>
 
     <string name="status_enqueued">Enqueued</string>
     <string name="status_completed">Finished</string>

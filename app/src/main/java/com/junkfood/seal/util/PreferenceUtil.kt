@@ -212,6 +212,7 @@ private val StringPreferenceDefaults =
 private val BooleanPreferenceDefaults =
     mapOf(
         FORMAT_SELECTION to true,
+        FORCE_IPV4 to true,
         CONFIGURE to true,
         CELLULAR_DOWNLOAD to false,
         YT_DLP_AUTO_UPDATE to true,
@@ -223,7 +224,7 @@ private val BooleanPreferenceDefaults =
 private val IntPreferenceDefaults =
     mapOf(
         TEMPLATE_ID to 0,
-        CONCURRENT to 8,
+        CONCURRENT to 4,
         LANGUAGE to SYSTEM_DEFAULT,
         PALETTE_STYLE to 0,
         DARK_THEME_VALUE to DarkThemePreference.FOLLOW_SYSTEM,

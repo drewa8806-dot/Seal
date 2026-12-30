@@ -38,6 +38,7 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Surface
@@ -75,6 +76,8 @@ import com.junkfood.seal.ui.common.LocalFixedColorRoles
 import com.junkfood.seal.ui.common.motion.materialSharedAxisY
 import com.junkfood.seal.ui.component.GreenTonalPalettes
 import com.junkfood.seal.ui.theme.SealTheme
+import com.junkfood.seal.util.isRateLimitError
+import com.junkfood.seal.util.parseDownloadProgress
 import com.junkfood.seal.util.toDurationText
 import com.junkfood.seal.util.toFileSizeText
 import kotlinx.coroutines.Job
@@ -92,6 +95,7 @@ private val LabelContainerColor: Color = Color.Black.copy(alpha = 0.68f)
 fun VideoCardV2(
     modifier: Modifier = Modifier,
     viewState: Task.ViewState,
+    downloadState: Task.DownloadState? = null,
     stateIndicator: @Composable (BoxScope.() -> Unit)? = null,
     actionButton: @Composable (BoxScope.() -> Unit)? = null,
     onButtonClick: () -> Unit,
@@ -104,6 +108,8 @@ fun VideoCardV2(
             uploader = uploader,
             duration = duration,
             fileSizeApprox = fileSizeApprox,
+            qualityText = qualityBadgeText(),
+            downloadState = downloadState,
             stateIndicator = stateIndicator,
             actionButton = actionButton,
             onButtonClick = onButtonClick,
@@ -112,9 +118,27 @@ fun VideoCardV2(
 }
 
 @Composable
+private fun Task.ViewState.qualityBadgeText(): String {
+    val height =
+        videoFormats
+            ?.mapNotNull { it.height?.toInt() }
+            ?.filter { it > 0 }
+            ?.maxOrNull()
+    return when {
+        height != null && height >= 2160 -> "4K"
+        height != null && height >= 1080 -> "1080p"
+        height != null && height >= 720 -> "720p"
+        height != null -> "${height}p"
+        audioOnlyFormats?.isNotEmpty() == true -> stringResource(R.string.audio)
+        else -> stringResource(R.string.video)
+    }
+}
+
+@Composable
 fun VideoListItem(
     modifier: Modifier = Modifier,
     viewState: Task.ViewState,
+    downloadState: Task.DownloadState? = null,
     stateIndicator: @Composable (() -> Unit)? = null,
     onButtonClick: () -> Unit,
 ) {
@@ -126,6 +150,7 @@ fun VideoListItem(
             uploader = uploader,
             duration = duration,
             fileSizeApprox = fileSizeApprox,
+            downloadState = downloadState,
             stateIndicator = stateIndicator,
             onButtonClick = onButtonClick,
         )
@@ -140,6 +165,7 @@ fun VideoListItem(
     uploader: String = "",
     duration: Int = 0,
     fileSizeApprox: Double = .0,
+    downloadState: Task.DownloadState? = null,
     stateIndicator: @Composable (() -> Unit)? = null,
     onButtonClick: () -> Unit,
 ) {
@@ -162,6 +188,29 @@ fun VideoListItem(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 stateIndicator?.invoke()
+                if (downloadState is Running) {
+                    val progressInfo = parseDownloadProgress(downloadState.progressText)
+                    val detail =
+                        listOfNotNull(
+                                progressInfo.speed.takeIf { it.isNotEmpty() },
+                                progressInfo.eta.takeIf { it.isNotEmpty() }?.let { "ETA $it" },
+                            )
+                            .joinToString(" • ")
+                    if (detail.isNotEmpty()) {
+                        Text(
+                            modifier = Modifier.padding(top = 2.dp),
+                            text = detail,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    LinearProgressIndicator(
+                        progress = { downloadState.progress.coerceIn(0f, 1f) },
+                        modifier = Modifier.padding(top = 4.dp).fillMaxWidth(),
+                    )
+                }
             }
             IconButton(
                 onButtonClick,
@@ -227,6 +276,8 @@ fun VideoCardV2(
     uploader: String = "",
     duration: Int = 0,
     fileSizeApprox: Double = .0,
+    qualityText: String? = null,
+    downloadState: Task.DownloadState? = null,
     stateIndicator: @Composable (BoxScope.() -> Unit)? = null,
     actionButton: @Composable (BoxScope.() -> Unit)? = null,
     onButtonClick: () -> Unit,
@@ -245,6 +296,20 @@ fun VideoCardV2(
                 CardImage(modifier = Modifier, thumbnailModel = thumbnailModel)
                 Box(Modifier.align(Alignment.TopStart)) { stateIndicator?.invoke(this) }
                 Box(Modifier.align(Alignment.Center)) { actionButton?.invoke(this) }
+                qualityText?.takeIf { it.isNotBlank() }?.let {
+                    Surface(
+                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = MaterialTheme.shapes.extraSmall,
+                    ) {
+                        Text(
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            text = it,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                }
                 VideoInfoLabel(
                     modifier = Modifier.align(Alignment.BottomEnd),
                     duration = duration,
@@ -260,6 +325,29 @@ fun VideoCardV2(
                         modifier = Modifier.size(20.dp),
                     )
                 }
+            }
+            if (downloadState is Running) {
+                val progressInfo = parseDownloadProgress(downloadState.progressText)
+                val detail =
+                    listOfNotNull(
+                            progressInfo.speed.takeIf { it.isNotEmpty() },
+                            progressInfo.eta.takeIf { it.isNotEmpty() }?.let { "ETA $it" },
+                        )
+                        .joinToString(" • ")
+                if (detail.isNotEmpty()) {
+                    Text(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
+                        text = detail,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                LinearProgressIndicator(
+                    progress = { downloadState.progress.coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                )
             }
         }
     }
@@ -412,7 +500,10 @@ fun ListItemStateText(
             when (downloadState) {
                 is Canceled -> stringResource(R.string.status_canceled)
                 is Completed -> stringResource(R.string.status_downloaded)
-                is Error -> stringResource(R.string.status_error)
+                is Error ->
+                    if (downloadState.throwable.isRateLimitError())
+                        stringResource(R.string.rate_limit_short)
+                    else stringResource(R.string.status_error)
                 is FetchingInfo -> stringResource(R.string.status_fetching_video_info)
                 Idle -> stringResource(R.string.status_enqueued)
                 ReadyWithInfo -> stringResource(R.string.status_enqueued)
@@ -490,13 +581,16 @@ private fun CardItemStateText(modifier: Modifier = Modifier, downloadState: Task
 
     val text =
         when (downloadState) {
-            is Canceled -> R.string.status_canceled
-            is Completed -> R.string.status_downloaded
-            is Error -> R.string.status_error
-            is FetchingInfo -> R.string.status_fetching_video_info
-            Idle -> R.string.status_enqueued
-            ReadyWithInfo -> R.string.status_enqueued
-            is Running -> R.string.status_downloading
+            is Canceled -> stringResource(R.string.status_canceled)
+            is Completed -> stringResource(R.string.status_downloaded)
+            is Error ->
+                if (downloadState.throwable.isRateLimitError())
+                    stringResource(R.string.rate_limit_short)
+                else stringResource(R.string.status_error)
+            is FetchingInfo -> stringResource(R.string.status_fetching_video_info)
+            Idle -> stringResource(R.string.status_enqueued)
+            ReadyWithInfo -> stringResource(R.string.status_enqueued)
+            is Running -> stringResource(R.string.status_downloading)
         }
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         if (downloadState is Error) {
@@ -509,7 +603,7 @@ private fun CardItemStateText(modifier: Modifier = Modifier, downloadState: Task
             Spacer(Modifier.width(4.dp))
         }
         Text(
-            text = stringResource(id = text),
+            text = text,
             modifier = Modifier,
             style = textStyle,
             color = contentColor,
