@@ -140,6 +140,12 @@ private fun InputUrlPageImpl(
     var showSavedUrlDialog by remember { mutableStateOf(false) }
 
     Column(modifier = modifier) {
+        Box(
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            com.junkfood.seal.ui.component.LaqtaDragHandle()
+        }
         Header(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
             title = stringResource(R.string.new_task),

@@ -2,11 +2,32 @@ package com.junkfood.seal.ui.page
 
 import android.webkit.CookieManager
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Downloading
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.outlined.Downloading
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
@@ -19,6 +40,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -33,7 +57,10 @@ import androidx.navigation.navArgument
 import androidx.navigation.navigation
 import com.junkfood.seal.App
 import com.junkfood.seal.R
+import com.junkfood.seal.util.DarkThemePreference
+import com.junkfood.seal.util.PreferenceUtil
 import com.junkfood.seal.ui.common.HapticFeedback.slightHapticFeedback
+import com.junkfood.seal.ui.common.LocalDarkTheme
 import com.junkfood.seal.ui.common.LocalWindowWidthState
 import com.junkfood.seal.ui.common.Route
 import com.junkfood.seal.ui.common.animatedComposable
@@ -42,6 +69,10 @@ import com.junkfood.seal.ui.common.arg
 import com.junkfood.seal.ui.common.id
 import com.junkfood.seal.ui.common.slideInVerticallyComposable
 import com.junkfood.seal.ui.page.command.TaskListPage
+import com.junkfood.seal.ui.page.downloadv2.LaqtaHomePage
+import com.junkfood.seal.ui.page.downloadv2.DownloadPageV2 as QueuePageV2
+import com.junkfood.seal.download.DownloaderV2
+import com.junkfood.seal.download.Task
 import com.junkfood.seal.ui.page.command.TaskLogPage
 import com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialogViewModel
 import com.junkfood.seal.ui.page.downloadv2.DownloadPageV2
@@ -68,11 +99,12 @@ import com.junkfood.seal.ui.page.settings.troubleshooting.TroubleShootingPage
 import com.junkfood.seal.ui.page.videolist.VideoListPage
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 
 private const val TAG = "HomeEntry"
 
 private val TopDestinations =
-    listOf(Route.HOME, Route.TASK_LIST, Route.SETTINGS_PAGE, Route.DOWNLOADS)
+    listOf(Route.HOME, Route.DOWNLOAD_QUEUE, Route.TASK_LIST, Route.SETTINGS_PAGE, Route.DOWNLOADS)
 
 @Composable
 fun AppEntry(dialogViewModel: DownloadDialogViewModel) {
@@ -83,10 +115,20 @@ fun AppEntry(dialogViewModel: DownloadDialogViewModel) {
     val windowWidth = LocalWindowWidthState.current
     val sheetState by dialogViewModel.sheetStateFlow.collectAsStateWithLifecycle()
     val cookiesViewModel: CookiesViewModel = koinViewModel()
+    val downloader: DownloaderV2 = koinInject()
+    val taskStateMap = downloader.getTaskStateMap()
+    val activeCount =
+        taskStateMap.count { (_, state) ->
+            state.downloadState is Task.DownloadState.Running ||
+                state.downloadState is Task.DownloadState.FetchingInfo ||
+                state.downloadState is Task.DownloadState.Idle ||
+                state.downloadState is Task.DownloadState.ReadyWithInfo
+        }
 
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val versionReport = App.packageInfo.versionName.toString()
     val appName = stringResource(R.string.app_name)
+    val isDarkTheme = LocalDarkTheme.current.isDarkTheme()
     val scope = rememberCoroutineScope()
 
     val onNavigateBack: () -> Unit = {
@@ -144,7 +186,22 @@ fun AppEntry(dialogViewModel: DownloadDialogViewModel) {
                 startDestination = Route.HOME,
             ) {
                 animatedComposable(Route.HOME) {
-                    DownloadPageV2(
+                    LaqtaHomePage(
+                        onAnalyzeUrl = { url ->
+                            dialogViewModel.postAction(
+                                DownloadDialogViewModel.Action.ShowSheet(listOf(url))
+                            )
+                        },
+                        onThemeToggle = {
+                            PreferenceUtil.modifyDarkThemePreference(
+                                if (isDarkTheme) DarkThemePreference.OFF
+                                else DarkThemePreference.ON
+                            )
+                        },
+                    )
+                }
+                animatedComposable(Route.DOWNLOAD_QUEUE) {
+                    QueuePageV2(
                         dialogViewModel = dialogViewModel,
                         onMenuOpen = {
                             view.slightHapticFeedback()
@@ -180,6 +237,142 @@ fun AppEntry(dialogViewModel: DownloadDialogViewModel) {
 
             AppUpdater()
             YtdlpUpdater()
+        }
+        if (currentRoute in TopDestinations) {
+            LaqtaBottomBar(
+                modifier = Modifier.align(Alignment.BottomCenter),
+                currentRoute = currentRoute,
+                activeCount = activeCount,
+                onNavigate = { route ->
+                    if (currentRoute != route) {
+                        navController.navigate(route) {
+                            launchSingleTop = true
+                            popUpTo(route = Route.HOME) { saveState = true }
+                            restoreState = true
+                        }
+                    }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun LaqtaBottomBar(
+    modifier: Modifier = Modifier,
+    currentRoute: String?,
+    activeCount: Int,
+    onNavigate: (String) -> Unit,
+) {
+    data class Destination(
+        val route: String,
+        val label: Int,
+        val filledIcon: androidx.compose.ui.graphics.vector.ImageVector,
+        val outlinedIcon: androidx.compose.ui.graphics.vector.ImageVector,
+    )
+
+    val destinations =
+        listOf(
+            Destination(Route.HOME, R.string.nav_home, Icons.Filled.Home, Icons.Outlined.Home),
+            Destination(
+                Route.DOWNLOAD_QUEUE,
+                R.string.nav_queue,
+                Icons.Filled.Downloading,
+                Icons.Outlined.Downloading,
+            ),
+            Destination(
+                Route.DOWNLOADS,
+                R.string.nav_library,
+                Icons.Filled.VideoLibrary,
+                Icons.Outlined.VideoLibrary,
+            ),
+            Destination(
+                Route.SETTINGS_PAGE,
+                R.string.nav_settings,
+                Icons.Filled.Settings,
+                Icons.Outlined.Settings,
+            ),
+        )
+    Column(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .border(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                    shape = RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp, bottomStart = 0.dp, bottomEnd = 0.dp),
+                )
+                .navigationBarsPadding()
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            destinations.forEach { dest ->
+                val selected = currentRoute == dest.route
+                Column(
+                    modifier =
+                        Modifier.weight(1f)
+                            .clickable { onNavigate(dest.route) }
+                            .padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(
+                            modifier =
+                                Modifier.background(
+                                        if (selected) MaterialTheme.colorScheme.primaryContainer
+                                        else MaterialTheme.colorScheme.surfaceContainer,
+                                        RoundedCornerShape(999.dp),
+                                    )
+                                    .padding(horizontal = 20.dp, vertical = 2.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = if (selected) dest.filledIcon else dest.outlinedIcon,
+                                contentDescription = null,
+                                tint =
+                                    if (selected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            if (dest.route == Route.DOWNLOAD_QUEUE && activeCount > 0) {
+                                Box(
+                                    modifier =
+                                        Modifier.align(Alignment.TopEnd)
+                                            .background(
+                                                MaterialTheme.colorScheme.primary,
+                                                RoundedCornerShape(999.dp),
+                                            )
+                                            .padding(horizontal = 4.dp),
+                                ) {
+                                    Text(
+                                        text = activeCount.toString(),
+                                        style =
+                                            MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.Bold,
+                                            ),
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = stringResource(dest.label),
+                            style = MaterialTheme.typography.labelSmall,
+                            color =
+                                if (selected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
         }
     }
 }

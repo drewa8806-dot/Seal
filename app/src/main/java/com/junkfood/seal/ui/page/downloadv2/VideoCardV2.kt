@@ -75,6 +75,10 @@ import com.junkfood.seal.ui.common.LocalDarkTheme
 import com.junkfood.seal.ui.common.LocalFixedColorRoles
 import com.junkfood.seal.ui.common.motion.materialSharedAxisY
 import com.junkfood.seal.ui.component.GreenTonalPalettes
+import com.junkfood.seal.ui.component.LaqtaCard
+import com.junkfood.seal.ui.component.LaqtaCardShape
+import com.junkfood.seal.ui.component.LaqtaMonoText
+import com.junkfood.seal.ui.component.LaqtaStatPill
 import com.junkfood.seal.ui.theme.SealTheme
 import com.junkfood.seal.util.isRateLimitError
 import com.junkfood.seal.util.parseDownloadProgress
@@ -83,8 +87,8 @@ import com.junkfood.seal.util.toFileSizeText
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 
-private val IconButtonSize = 64.dp
-private val IconSize = 36.dp
+private val IconButtonSize = 40.dp
+private val IconSize = 22.dp
 private val ActionButtonContainerColor: Color
     @Composable get() = LocalFixedColorRoles.current.onSecondaryFixed.copy(alpha = 0.68f)
 private val ActionButtonContentColor: Color
@@ -282,72 +286,129 @@ fun VideoCardV2(
     actionButton: @Composable (BoxScope.() -> Unit)? = null,
     onButtonClick: () -> Unit,
 ) {
-    val containerColor =
-        MaterialTheme.colorScheme.run {
-            if (LocalDarkTheme.current.isDarkTheme()) surfaceContainer else surfaceContainerLowest
-        }
-
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = containerColor),
-    ) {
-        Column {
-            Box(Modifier.fillMaxWidth()) {
-                CardImage(modifier = Modifier, thumbnailModel = thumbnailModel)
-                Box(Modifier.align(Alignment.TopStart)) { stateIndicator?.invoke(this) }
-                Box(Modifier.align(Alignment.Center)) { actionButton?.invoke(this) }
-                qualityText?.takeIf { it.isNotBlank() }?.let {
-                    Surface(
-                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = MaterialTheme.shapes.extraSmall,
+    val outlineColor = MaterialTheme.colorScheme.outlineVariant
+    LaqtaCard(modifier = modifier.fillMaxWidth(), shape = LaqtaCardShape) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // Thumbnail + title block
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(modifier = Modifier.width(96.dp)) {
+                    CardImage(modifier = Modifier, thumbnailModel = thumbnailModel)
+                    Box(Modifier.align(Alignment.TopStart)) { stateIndicator?.invoke(this) }
+                    Box(Modifier.align(Alignment.Center)) { actionButton?.invoke(this) }
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        qualityText?.takeIf { it.isNotBlank() }?.let {
+                            LaqtaStatPill(
+                                text = it,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                container = MaterialTheme.colorScheme.primaryContainer,
+                            )
+                        }
                         Text(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            text = it,
+                            text = "$uploader".trim(),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
                         )
                     }
+                    LaqtaMonoText(
+                        text = "${fileSizeApprox.toFileSizeText()} • ${duration.toDurationText()}",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
-                VideoInfoLabel(
-                    modifier = Modifier.align(Alignment.BottomEnd),
-                    duration = duration,
-                    fileSizeApprox = fileSizeApprox,
-                )
             }
-            Row(modifier = Modifier.fillMaxWidth()) {
-                TitleText(modifier = Modifier.weight(1f), title = title, uploader = uploader)
-                IconButton(onButtonClick, modifier = Modifier.align(Alignment.CenterVertically)) {
+
+            // Progress block
+            if (downloadState is Running) {
+                val progressInfo = parseDownloadProgress(downloadState.progressText)
+                val progress = downloadState.progress.coerceIn(0f, 1f)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier.fillMaxWidth().height(8.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        gapSize = 0.dp,
+                        drawStopIndicator = {},
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "${(progress * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        val detail =
+                            listOfNotNull(
+                                    progressInfo.speed.takeIf { it.isNotEmpty() },
+                                    progressInfo.eta.takeIf { it.isNotEmpty() }?.let { "ETA $it" },
+                                )
+                                .joinToString("  ")
+                        if (detail.isNotEmpty()) {
+                            LaqtaMonoText(
+                                text = detail,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            } else if (downloadState != null) {
+                ListItemStateText(downloadState = downloadState)
+            }
+
+            // Controls footer
+            Row(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .drawBehind {
+                            drawLine(
+                                color = outlineColor,
+                                start = androidx.compose.ui.geometry.Offset(0f, 0f),
+                                end =
+                                    androidx.compose.ui.geometry.Offset(
+                                        size.width,
+                                        0f,
+                                    ),
+                                strokeWidth = 1.dp.toPx(),
+                            )
+                        }
+                        .padding(top = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.End,
+            ) {
+                IconButton(onClick = onButtonClick) {
                     Icon(
                         imageVector = Icons.Outlined.MoreVert,
                         contentDescription = stringResource(R.string.show_more_actions),
                         modifier = Modifier.size(20.dp),
                     )
                 }
-            }
-            if (downloadState is Running) {
-                val progressInfo = parseDownloadProgress(downloadState.progressText)
-                val detail =
-                    listOfNotNull(
-                            progressInfo.speed.takeIf { it.isNotEmpty() },
-                            progressInfo.eta.takeIf { it.isNotEmpty() }?.let { "ETA $it" },
-                        )
-                        .joinToString(" • ")
-                if (detail.isNotEmpty()) {
-                    Text(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
-                        text = detail,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                LinearProgressIndicator(
-                    progress = { downloadState.progress.coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                )
             }
         }
     }

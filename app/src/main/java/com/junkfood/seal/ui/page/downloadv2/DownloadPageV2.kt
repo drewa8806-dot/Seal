@@ -428,11 +428,11 @@ fun DownloadPageImplV2(
                 LazyVerticalGrid(
                     modifier = Modifier,
                     state = lazyListState,
-                    columns = GridCells.Adaptive(240.dp),
+                    columns = GridCells.Adaptive(320.dp),
                     contentPadding =
                         windowInsetsPadding +
-                            PaddingValues(start = 20.dp, end = 20.dp, bottom = 80.dp),
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                            PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     if (filteredMap.isNotEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -459,7 +459,7 @@ fun DownloadPageImplV2(
                         ) { (task, state) ->
                             with(state.viewState) {
                                 VideoCardV2(
-                                    modifier = Modifier.padding(bottom = 20.dp).padding(),
+                                    modifier = Modifier,
                                     viewState = this,
                                     downloadState = state.downloadState,
                                     actionButton = {
@@ -551,8 +551,10 @@ fun Header(modifier: Modifier = Modifier, onMenuOpen: () -> Unit = {}) {
 
 @Composable
 private fun HeaderCompact(modifier: Modifier = Modifier, onMenuOpen: () -> Unit) {
-
-    Row(modifier = modifier.height(64.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier = modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         IconButton(onClick = onMenuOpen, modifier = Modifier) {
             Icon(
                 imageVector = Icons.Outlined.Menu,
@@ -561,13 +563,12 @@ private fun HeaderCompact(modifier: Modifier = Modifier, onMenuOpen: () -> Unit)
             )
         }
         Spacer(modifier = Modifier.width(4.dp))
+        com.junkfood.seal.ui.component.LaqtaBrandMark()
+        Spacer(modifier = Modifier.width(8.dp))
         Text(
-            stringResource(R.string.download_queue),
-            style =
-                MaterialTheme.typography.titleLarge.copy(
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
+            text = stringResource(R.string.nav_queue),
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }
@@ -577,8 +578,9 @@ private fun HeaderExpanded(modifier: Modifier = Modifier) {
     Row(modifier = modifier.height(64.dp), verticalAlignment = Alignment.CenterVertically) {
         Spacer(modifier = Modifier.width(4.dp))
         Text(
-            stringResource(R.string.download_queue),
-            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Medium),
+            stringResource(R.string.nav_queue),
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onSurface,
         )
     }
     Spacer(Modifier.height(4.dp))
@@ -590,6 +592,8 @@ fun FABs(modifier: Modifier = Modifier, downloadCallback: () -> Unit = {}) {
     Column(modifier = modifier.padding(6.dp), horizontalAlignment = Alignment.End) {
         FloatingActionButton(
             onClick = downloadCallback,
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
             content = {
                 if (expanded) {
                     Row(

@@ -17,6 +17,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -543,6 +544,9 @@ private fun ConfigurePage(
     }
 
     Column {
+        Box(modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp), contentAlignment = Alignment.Center) {
+            com.junkfood.seal.ui.component.LaqtaDragHandle()
+        }
         Column(modifier = modifier.padding(horizontal = 20.dp)) {
             Header(
                 modifier = Modifier.align(Alignment.CenterHorizontally),
@@ -692,6 +696,9 @@ fun ConfigurePagePlaylistVariant(
     var selectedType by remember(initialDownloadType) { mutableStateOf(initialDownloadType) }
 
     Column {
+        Box(modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp), contentAlignment = Alignment.Center) {
+            com.junkfood.seal.ui.component.LaqtaDragHandle()
+        }
         Column(modifier = modifier.padding(horizontal = 20.dp)) {
             Header(
                 modifier = Modifier.align(Alignment.CenterHorizontally),

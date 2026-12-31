@@ -130,7 +130,6 @@
     <string name="playlist_indicator_text">جارٍ تنزيل قائمة التشغيل (%1$d/%2$d)…</string>
     <string name="download_directory_desc">حدد مكان تخزين ملفات الفيديو والصوت</string>
     <string name="cancel">إلغاء</string>
-    <string name="service_title">Seal يقوم بالتنزيل…</string>
     <string name="settings_before_download_desc">اضبط التفضيلات قبل التنزيل</string>
     <string name="error_copied">نُسِخَ تقرير الخطأ إلى الحافظة</string>
     <string name="edit_template_desc">سيضيف التطبيق مسار الإخراج وعنوان الرابط.</string>
@@ -283,7 +282,7 @@
     <string name="temporary_directory_desc">تخزين الملفات المؤقتة في الدليل الداخلي</string>
     <string name="sponsor">الراعي</string>
     <string name="sponsor_desc">ادعم هذا التطبيق من خلال الرعاية على GitHub</string>
-    <string name="sponsor_msg">Seal سيبقى دائمًا مجانيًا ومفتوح المصدر للجميع. إذا أعجبك، يُرجى التفكير في دعمي كراعياً على GitHub!</string>
+    <string name="sponsor_msg">ستبقى لقطة دائمًا مجانيًا ومفتوح المصدر للجميع. إذا أعجبك، يُرجى التفكير في دعمي كراعياً على GitHub!</string>
     <string name="feedback">التعليقات</string>
     <string name="sponsors">الرعاة</string>
     <string name="audio_format">صيغة الصوت</string>
@@ -292,7 +291,7 @@
     <string name="enable_experimental_feature">تفعيل الميزة التجريبية؟</string>
     <string name="clip_video_dialog_msg">سيتم تفويض التنزيلات باستخدام هذه الميزة إلى FFmpeg لتنزيل أقسام محددة من الفيديو، لا تزال هذه الميزة تجريبية ولن يكون القطع دقيقًا تمامًا، بالإضافة إلى ان هذه الميزة لا تدعم جميع التنسيقات وقد تواجه سرعات تنزيل أبطأ.</string>
     <string name="clip_video_desc">اصنع مقاطع فيديو في صفحة اختيار التنسيق</string>
-    <string name="auto_update_disabled_msg">التحديث التلقائي غير متاح لنسخة%1$s. إذا لم يكن لديك %1$s مثبت على جهازك، أو ترغب في معاينة الميزات الجديدة القادمة في Seal، يرجى التفكير في%2$s.</string>
+    <string name="auto_update_disabled_msg">التحديث التلقائي غير متاح لنسخة%1$s. إذا لم يكن لديك %1$s مثبت على جهازك، أو ترغب في معاينة الميزات الجديدة القادمة في لقطة، يرجى التفكير في%2$s.</string>
     <string name="switch_to_github_builds">التحويل إلى إصدارات GitHub</string>
     <string name="okay">حَسَنًا</string>
     <string name="got_it">فهمت</string>
@@ -345,9 +344,9 @@
         <item quantity="many">%d عنصرًا</item>
         <item quantity="other">%d عنصر</item>
     </plurals>
-    <string name="custom_command_usage_msg">yt-dlp هي أداة سطر أوامر قوية لتنزيل مقاطع الفيديو. يجعل Seal استخدام yt-dlp أسهل من خلال توفير واجهة مستخدم بديهية، وإعدادات مسبقة للأوامر الشائعة، وميزات إضافية أخرى.
+    <string name="custom_command_usage_msg">yt-dlp هي أداة سطر أوامر قوية لتنزيل مقاطع الفيديو. تجعل لقطة استخدام yt-dlp أسهل من خلال توفير واجهة مستخدم بديهية، وإعدادات مسبقة للأوامر الشائعة، وميزات إضافية أخرى.
 \n
-\nبالنسبة للاستخدام المتقدم لـ yt-dlp، يسمح لك Seal بإنشاء قوالب أوامر مخصصة وحفظها وتنفيذها مباشرة، تمامًا كما هو الحال في الطرفية.
+\nبالنسبة للاستخدام المتقدم لـ yt-dlp، يسمح لك لقطة بإنشاء قوالب أوامر مخصصة وحفظها وتنفيذها مباشرة، تمامًا كما هو الحال في الطرفية.
 \n
 \nعند استخدام الأوامر المخصصة، ستتم تعطيل معظم خيارات واجهة المستخدم والميزات.</string>
     <string name="clear_download_archive">هل تريد مسح أرشيف التحميل؟</string>
@@ -456,4 +455,54 @@
     <string name="issue_tracker">متتبع المشكلة</string>
     <string name="issue_tracker_hint">هل واجهت خطًأ؟ قبل الإبلاغ عن مشكلة جديدة، يرجى البحث في أداة تتبع المشاكل لدينا. لقد عولجت العديد من المشاكل الشائعة وتوثيقها بالفعل هناك.</string>
     <string name="media_info">معلومات الوسائط</string>
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_queue">الطابور</string>
+    <string name="nav_library">المكتبة</string>
+    <string name="nav_settings">الإعدادات</string>
+    <string name="laqta_brand">لقطة</string>
+    <string name="toggle_theme">تبديل المظهر</string>
+    <string name="clipboard_detected">تم اكتشاف رابط في الحافظة</string>
+    <string name="inspect_link">فحص الرابط</string>
+    <string name="enter_media_url">أدخل رابط الوسائط</string>
+    <string name="paste_from_clipboard">لصق من الحافظة</string>
+    <string name="clear_url">مسح الرابط</string>
+    <string name="analyze_url">تحليل الرابط</string>
+    <string name="supported_platforms">المنصات المدعومة</string>
+    <string name="quick_presets">قوالب سريعة</string>
+    <string name="preset_video_1080p">فيديو 1080p MP4</string>
+    <string name="preset_video_720p">فيديو 720p</string>
+    <string name="preset_audio_mp3">صوت MP3</string>
+    <string name="preset_audio_flac">صوت FLAC</string>
+    <string name="url_placeholder">https://...</string>
+    <string name="no_url_hint">أدخل رابطًا صالحًا للتحليل</string>
+    <string name="media_type">نوع الوسائط</string>
+    <string name="audio_only_label">صوت فقط</string>
+    <string name="resolution_and_size">الدقة والحجم التقديري</string>
+    <string name="audio_codec_bitrate">ترميز الصوت ومعدل البت</string>
+    <string name="include_subtitles">تضمين الترجمة (العربية / الإنجليزية)</string>
+    <string name="save_thumbnail_file">حفظ الصورة المصغرة في الملف</string>
+    <string name="settings_group_quality">الجودة والصيغ الافتراضية</string>
+    <string name="default_video_quality">جودة الفيديو الافتراضية</string>
+    <string name="default_video_container">حاوية الفيديو الافتراضية</string>
+    <string name="default_audio_format">صيغة الصوت الافتراضية</string>
+    <string name="download_and_storage">التحميل والتخزين</string>
+    <string name="concurrent_downloads">التحميلات المتزامنة</string>
+    <string name="video_save_folder">مجلد حفظ الفيديو</string>
+    <string name="audio_save_folder">مجلد حفظ الصوت</string>
+    <string name="appearance">المظهر</string>
+    <string name="theme_dark">داكن</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_dynamic">ديناميكي</string>
+    <string name="engine">المحرك</string>
+    <string name="update_ytdlp_engine">تحديث محرك yt-dlp</string>
+    <string name="check">فحص</string>
+    <string name="more_settings">المزيد</string>
+    <string name="status_updated">مُحدّث</string>
+    <string name="drag_handle">مقبض السحب</string>
+    <string name="status_ready">جاهز</string>
+    <string name="suggested_formats">التنسيقات المقترحة</string>
+    <string name="show_subtitles">الترجمات</string>
+    <string name="rename_file">إعادة تسمية الملف</string>
+    <string name="split_chapters">تقسيم بالفصول</string>
+    <string name="best_available">الأفضل المتاح</string>
 </resources>

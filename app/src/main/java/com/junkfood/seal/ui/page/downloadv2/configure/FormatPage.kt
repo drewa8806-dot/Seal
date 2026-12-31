@@ -107,6 +107,47 @@ import com.junkfood.seal.util.VIDEO_CLIP
 import com.junkfood.seal.util.VideoClip
 import com.junkfood.seal.util.VideoInfo
 import com.junkfood.seal.util.toHttpsUrl
+import androidx.compose.foundation.border
+
+import androidx.compose.foundation.combinedClickable
+
+import androidx.compose.foundation.layout.width
+
+import androidx.compose.foundation.shape.RoundedCornerShape
+
+import androidx.compose.material.icons.outlined.Check
+
+import androidx.compose.material.icons.outlined.Headphones
+
+import androidx.compose.material.icons.outlined.PlayCircle
+
+import androidx.compose.material.icons.outlined.Videocam
+
+import com.junkfood.seal.ui.component.LaqtaChip
+
+import com.junkfood.seal.ui.component.LaqtaDragHandle
+
+import com.junkfood.seal.ui.component.LaqtaIconCircle
+
+import com.junkfood.seal.ui.component.LaqtaPrimaryButton
+
+import com.junkfood.seal.ui.component.LaqtaSectionTitle
+
+import com.junkfood.seal.ui.component.LaqtaStatPill
+
+import com.junkfood.seal.ui.component.LaqtaPillShape
+
+import com.junkfood.seal.ui.theme.LaqtaShapeDefault
+
+import com.junkfood.seal.ui.theme.LaqtaShapeMd
+
+import com.junkfood.seal.util.THUMBNAIL
+
+import com.junkfood.seal.util.PreferenceUtil.updateBoolean
+
+import com.junkfood.seal.util.toDurationText
+
+import com.junkfood.seal.util.toFileSizeText
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -280,7 +321,7 @@ fun FormatPagePreview() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun FormatPageImpl(
     modifier: Modifier = Modifier,
@@ -292,8 +333,6 @@ private fun FormatPageImpl(
     onNavigateBack: () -> Unit = {},
     onDownloadPressed: (FormatConfig) -> Unit = { _ -> },
 ) {
-    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-
     if (videoInfo.formats.isNullOrEmpty()) return
     val videoOnlyFormats =
         videoInfo.formats.filter { it.vcodec != "none" && it.acodec == "none" }.reversed()
@@ -303,10 +342,6 @@ private fun FormatPageImpl(
         videoInfo.formats.filter { it.acodec != "none" && it.vcodec != "none" }.reversed()
 
     val duration = videoInfo.duration ?: 0.0
-
-    var videoOnlyItemLimit by remember { mutableIntStateOf(6) }
-    var audioOnlyItemLimit by remember { mutableIntStateOf(6) }
-    var videoAudioItemLimit by remember { mutableIntStateOf(6) }
 
     val isSuggestedFormatAvailable =
         !videoInfo.requestedFormats.isNullOrEmpty() || !videoInfo.requestedDownloads.isNullOrEmpty()
@@ -349,6 +384,10 @@ private fun FormatPageImpl(
     var videoClipDuration by remember { mutableStateOf(videoDurationRange) }
     var videoTitle by remember { mutableStateOf("") }
 
+    // Share-sheet UI state (presentation only)
+    var audioMode by remember { mutableStateOf(audioOnly) }
+    var saveThumbnail by remember { mutableStateOf(THUMBNAIL.getBoolean()) }
+
     val suggestedSubtitleMap: Map<String, List<SubtitleFormat>> =
         videoInfo.subtitles.takeIf { it.isNotEmpty() }
             ?: videoInfo.automaticCaptions.filterKeys { it.endsWith("-orig") }
@@ -382,96 +421,209 @@ private fun FormatPageImpl(
         }
     }
 
-    val isFabExpanded by remember { derivedStateOf { lazyGridState.firstVisibleItemIndex > 0 } }
-
     val selectedSubtitles = remember {
         mutableStateListOf<String>().apply { addAll(selectedSubtitleCodes) }
     }
 
     val selectedAutoCaptions = remember { mutableStateListOf<String>() }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.format_selection),
-                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
-                    )
-                },
-                scrollBehavior = scrollBehavior,
-                navigationIcon = {
-                    IconButton(onClick = { onNavigateBack() }) {
-                        Icon(Icons.Outlined.Close, stringResource(R.string.close))
-                    }
-                },
-            )
-        },
-        floatingActionButton = {
-            val isFormatSelected = isSuggestedFormatSelected || formatList.isNotEmpty()
-            if (isFormatSelected) {
-                ExtendedFloatingActionButton(
-                    onClick = {
-                        onDownloadPressed(
-                            FormatConfig(
-                                formatList = formatList,
-                                videoClips =
-                                    if (isClippingVideo) listOf(VideoClip(videoClipDuration))
-                                    else emptyList(),
-                                splitByChapter = isSplittingVideo,
-                                newTitle = videoTitle,
-                                selectedSubtitles = selectedSubtitles,
-                                selectedAutoCaptions = selectedAutoCaptions,
-                            )
-                        )
-                    },
-                    modifier = Modifier.padding(12.dp),
-                    icon = {
-                        Icon(
-                            imageVector = Icons.Outlined.FileDownload,
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    },
-                    text = { Text(stringResource(R.string.start_download)) },
-                    expanded = isFabExpanded,
-                )
-            }
-        },
-        floatingActionButtonPosition = FabPosition.End,
-    ) { paddingValues ->
+    val hasSelection = isSuggestedFormatSelected || formatList.isNotEmpty()
+    val platformName =
+        videoInfo.extractor?.takeIf { it.isNotBlank() }
+            ?: videoInfo.extractorKey.takeIf { it.isNotBlank() }
+            ?: "YouTube"
+
+    Column(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.surface)
+    ) {
         LazyVerticalGrid(
-            modifier = Modifier.padding(paddingValues),
+            modifier = Modifier.fillMaxSize(),
             state = lazyGridState,
             verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            columns = GridCells.Adaptive(150.dp),
-            contentPadding = PaddingValues(8.dp),
+            columns = GridCells.Fixed(3),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
         ) {
-            videoInfo.run {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    FormatVideoPreview(
-                        modifier = Modifier.padding(horizontal = 8.dp),
-                        title = videoTitle.ifEmpty { title },
-                        author = uploader ?: channel ?: uploaderId.toString(),
-                        thumbnailUrl = thumbnail.toHttpsUrl(),
-                        duration = duration.roundToInt(),
-                        isClippingVideo = isClippingVideo,
-                        isSplittingVideo = isSplittingVideo,
-                        isClippingAvailable = isClippingAvailable,
-                        isSplitByChapterAvailable = isSplitByChapterAvailable,
-                        onClippingToggled = { isClippingVideo = !isClippingVideo },
-                        onSplittingToggled = { isSplittingVideo = !isSplittingVideo },
-                        onRename = { showRenameDialog = true },
-                        onOpenThumbnail = { uriHandler.openUri(thumbnail.toHttpsUrl()) },
-                    )
+            // Drag handle
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LaqtaDragHandle()
                 }
             }
 
+            // Media preview header
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .height(180.dp)
+                                .clip(LaqtaShapeMd)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .border(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outlineVariant,
+                                    LaqtaShapeMd,
+                                ),
+                    ) {
+                        val thumb = videoInfo.thumbnail.toHttpsUrl()
+                        if (thumb.isNotEmpty()) {
+                            com.junkfood.seal.ui.common.AsyncImageImpl(
+                                model = thumb,
+                                contentDescription = videoInfo.title,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            )
+                        }
+                        if (duration > 0) {
+                            LaqtaStatPill(
+                                text = duration.roundToInt().toDurationText(),
+                                modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                container = MaterialTheme.colorScheme.surface,
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            modifier =
+                                Modifier.clip(LaqtaPillShape)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                    .border(
+                                        1.dp,
+                                        MaterialTheme.colorScheme.outlineVariant,
+                                        LaqtaPillShape,
+                                    )
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.PlayCircle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = platformName,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
+                        LaqtaIconCircle(
+                            icon = Icons.Outlined.Close,
+                            contentDescription = stringResource(R.string.close),
+                            onClick = { onNavigateBack() },
+                            size = 32.dp,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = videoTitle.ifEmpty { videoInfo.title },
+                                style = MaterialTheme.typography.titleLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 2,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
+                            IconButton(onClick = { showRenameDialog = true }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Edit,
+                                    contentDescription = stringResource(R.string.rename_file),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                        val author = videoInfo.uploader ?: videoInfo.channel ?: videoInfo.uploaderId
+                        if (!author.isNullOrBlank()) {
+                            Text(
+                                text = author,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Segmented toggle: video / audio only
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Row(
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .clip(LaqtaShapeMd)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .border(
+                                1.dp,
+                                MaterialTheme.colorScheme.outlineVariant,
+                                LaqtaShapeMd,
+                            )
+                            .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    listOf(false, true).forEach { isAudio ->
+                        val selected = isAudio == audioMode
+                        Row(
+                            modifier =
+                                Modifier.weight(1f)
+                                    .clip(LaqtaShapeDefault)
+                                    .background(
+                                        if (selected) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.surfaceContainerHigh
+                                    )
+                                    .clickable { audioMode = isAudio }
+                                    .padding(vertical = 10.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector =
+                                    if (isAudio) Icons.Outlined.Headphones
+                                    else Icons.Outlined.Videocam,
+                                contentDescription = null,
+                                tint =
+                                    if (selected) MaterialTheme.colorScheme.onPrimary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text =
+                                    stringResource(
+                                        if (isAudio) R.string.audio_only_label
+                                        else R.string.video_only
+                                    ),
+                                style = MaterialTheme.typography.labelLarge,
+                                color =
+                                    if (selected) MaterialTheme.colorScheme.onPrimary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Clipping / splitting status rows (preserved features)
             item(span = { GridItemSpan(maxLineSpan) }) {
                 var shouldUpdateClipDuration by remember { mutableStateOf(false) }
-
                 Column {
                     AnimatedVisibility(visible = isClippingVideo) {
                         Column {
@@ -488,77 +640,259 @@ private fun FormatPageImpl(
                                 videoClipDuration = state.activeRangeStart..state.activeRangeEnd
                                 onDispose { shouldUpdateClipDuration = false }
                             }
-
                             VideoSelectionSlider(
                                 modifier = Modifier.fillMaxWidth(),
                                 state = state,
                                 onDiscard = { isClippingVideo = false },
                                 onDurationClick = { showVideoClipDialog = true },
                             )
-                            androidx.compose.material3.HorizontalDivider()
                         }
                     }
-
                     AnimatedVisibility(visible = isSplittingVideo) {
-                        Column {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text =
-                                        stringResource(
-                                            id = R.string.split_video_msg,
-                                            videoInfo.chapters?.size ?: 0,
-                                        ),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    modifier = Modifier.padding(horizontal = 12.dp),
-                                )
-                                Spacer(modifier = Modifier.weight(1f))
-                                TextButtonWithIcon(
-                                    onClick = { isSplittingVideo = false },
-                                    icon = Icons.Outlined.Delete,
-                                    text = stringResource(id = R.string.discard),
-                                    contentColor = MaterialTheme.colorScheme.error,
-                                )
-                            }
-                            androidx.compose.material3.HorizontalDivider()
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text =
+                                    stringResource(
+                                        id = R.string.split_video_msg,
+                                        videoInfo.chapters?.size ?: 0,
+                                    ),
+                                style = MaterialTheme.typography.labelMedium,
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                            )
+                            Spacer(modifier = Modifier.weight(1f))
+                            TextButtonWithIcon(
+                                onClick = { isSplittingVideo = false },
+                                icon = Icons.Outlined.Delete,
+                                text = stringResource(id = R.string.discard),
+                                contentColor = MaterialTheme.colorScheme.error,
+                            )
                         }
                     }
                 }
             }
 
-            if (suggestedSubtitleMap.isNotEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(top = 12.dp).padding(horizontal = 12.dp),
-                        ) {
-                            Text(
-                                text = stringResource(id = R.string.subtitle_language),
-                                color = MaterialTheme.colorScheme.primary,
-                                style = MaterialTheme.typography.titleSmall,
-                                modifier = Modifier.weight(1f),
-                            )
+            // Video options panel
+            if (!audioMode) {
+                if (isSuggestedFormatAvailable) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        LaqtaSectionTitle(
+                            text = stringResource(R.string.suggested_formats),
+                            modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
+                        )
+                    }
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        SuggestedFormatItem(
+                            modifier = Modifier.fillMaxWidth(),
+                            videoInfo = videoInfo,
+                            selected = isSuggestedFormatSelected,
+                            onClick = {
+                                isSuggestedFormatSelected = true
+                                selectedAudioOnlyFormats.clear()
+                                selectedVideoAudioFormat = NOT_SELECTED
+                                selectedVideoOnlyFormat = NOT_SELECTED
+                            },
+                        )
+                    }
+                }
 
-                            ClickableTextAction(
-                                visible = true,
-                                text =
-                                    stringResource(
-                                        id =
-                                            androidx.appcompat.R.string
-                                                .abc_activity_chooser_view_see_all
-                                    ),
-                            ) {
-                                showSubtitleSelectionDialog = true
-                            }
+                val videoChoices =
+                    buildList {
+                        videoAudioFormats.forEachIndexed { index, format ->
+                            add(VideoChoice(format, index, true))
                         }
+                        videoOnlyFormats.forEachIndexed { index, format ->
+                            add(VideoChoice(format, index, false))
+                        }
+                    }
+                if (videoChoices.isNotEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        LaqtaSectionTitle(
+                            text = stringResource(R.string.resolution_and_size),
+                            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+                        )
+                    }
+                    itemsIndexed(videoChoices) { _, choice ->
+                        val format = choice.format
+                        val selected =
+                            if (choice.muxed) selectedVideoAudioFormat == choice.index
+                            else selectedVideoOnlyFormat == choice.index
+                        val label =
+                            format.height?.toInt()?.let { "${it}p" }
+                                ?: format.resolution
+                                ?: format.formatNote
+                                ?: format.formatId.orEmpty()
+                        val size =
+                            format.fileSize
+                                ?: format.fileSizeApprox
+                                ?: format.tbr?.let { it * duration * 1000 / 8 }
+                        LaqtaFormatOptionCell(
+                            label = label,
+                            detail =
+                                listOfNotNull(
+                                        format.ext?.uppercase()?.takeIf { it.isNotBlank() },
+                                        size.toFileSizeText(),
+                                    )
+                                    .joinToString(" • "),
+                            selected = selected,
+                            onClick = {
+                                if (choice.muxed) {
+                                    selectedVideoAudioFormat =
+                                        if (selectedVideoAudioFormat == choice.index) NOT_SELECTED
+                                        else {
+                                            selectedAudioOnlyFormats.clear()
+                                            selectedVideoOnlyFormat = NOT_SELECTED
+                                            isSuggestedFormatSelected = false
+                                            choice.index
+                                        }
+                                } else {
+                                    selectedVideoOnlyFormat =
+                                        if (selectedVideoOnlyFormat == choice.index) NOT_SELECTED
+                                        else {
+                                            selectedVideoAudioFormat = NOT_SELECTED
+                                            isSuggestedFormatSelected = false
+                                            choice.index
+                                        }
+                                }
+                            },
+                            onLongClick = { format.url.share() },
+                        )
+                    }
+                }
+            }
 
-                        LazyRow(modifier = Modifier.padding()) {
-                            for ((code, formats) in suggestedSubtitleMap) {
-                                item {
-                                    VideoFilterChip(
+            // Audio only options panel
+            if (audioMode && audioOnlyFormats.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    LaqtaSectionTitle(
+                        text = stringResource(R.string.audio_codec_bitrate),
+                        modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
+                    )
+                }
+                itemsIndexed(audioOnlyFormats) { index, formatInfo ->
+                    val selected = selectedAudioOnlyFormats.contains(index)
+                    val label =
+                        formatInfo.ext?.uppercase()?.takeIf { it.isNotBlank() }
+                            ?: formatInfo.formatNote
+                            ?: formatInfo.formatId
+                            ?: stringResource(R.string.audio)
+                    val size = formatInfo.fileSize ?: formatInfo.fileSizeApprox
+                    val bitrate = (formatInfo.abr ?: formatInfo.tbr)?.let { "${it.roundToInt()} kbps" }
+                    LaqtaFormatOptionCell(
+                        label = label,
+                        detail =
+                            listOfNotNull(bitrate, size.toFileSizeText())
+                                .joinToString(" • "),
+                        selected = selected,
+                        onClick = {
+                            if (selected) {
+                                selectedAudioOnlyFormats.remove(index)
+                            } else {
+                                if (!mergeAudioStream) {
+                                    selectedAudioOnlyFormats.clear()
+                                }
+                                isSuggestedFormatSelected = false
+                                selectedAudioOnlyFormats.add(index)
+                            }
+                        },
+                        onLongClick = { formatInfo.url.share() },
+                    )
+                }
+            } else if (audioMode && audioOnlyFormats.isEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Text(
+                        text = stringResource(R.string.best_available),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 12.dp),
+                    )
+                }
+            }
+
+            // Quick toggles: subtitles + thumbnail
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Column(
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .padding(top = 8.dp)
+                            .clip(LaqtaShapeDefault)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .border(
+                                1.dp,
+                                MaterialTheme.colorScheme.outlineVariant,
+                                LaqtaShapeDefault,
+                            )
+                ) {
+                    Row(
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .clickable {
+                                    val allSelected =
+                                        suggestedSubtitleMap.keys.isNotEmpty() &&
+                                            selectedSubtitles.containsAll(suggestedSubtitleMap.keys)
+                                    if (allSelected) {
+                                        selectedSubtitles.clear()
+                                    } else {
+                                        suggestedSubtitleMap.keys.forEach {
+                                            if (!selectedSubtitles.contains(it)) selectedSubtitles.add(it)
+                                        }
+                                    }
+                                }
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.include_subtitles),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        LaqtaCheckMark(
+                            checked =
+                                suggestedSubtitleMap.isNotEmpty() &&
+                                    selectedSubtitles.containsAll(suggestedSubtitleMap.keys)
+                        )
+                    }
+                    if (suggestedSubtitleMap.isNotEmpty()) {
+                        androidx.compose.material3.HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+                        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.show_subtitles),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                ClickableTextAction(
+                                    visible = true,
+                                    text =
+                                        stringResource(
+                                            id =
+                                                androidx.appcompat.R.string
+                                                    .abc_activity_chooser_view_see_all
+                                        ),
+                                ) {
+                                    showSubtitleSelectionDialog = true
+                                }
+                            }
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                for ((code, formats) in suggestedSubtitleMap) {
+                                    LaqtaChip(
+                                        text =
+                                            formats.first().run {
+                                                name ?: protocol ?: code
+                                            },
                                         selected = selectedSubtitles.contains(code),
                                         onClick = {
                                             if (selectedSubtitles.contains(code)) {
@@ -567,190 +901,62 @@ private fun FormatPageImpl(
                                                 selectedSubtitles.add(code)
                                             }
                                         },
-                                        label = formats.first().run { name ?: protocol ?: code },
                                     )
                                 }
                             }
                         }
                     }
-                }
-            }
-
-            if (isSuggestedFormatAvailable) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
+                    androidx.compose.material3.HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant
+                    )
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
                         modifier =
-                            Modifier.padding(top = 12.dp, bottom = 4.dp).padding(horizontal = 12.dp),
-                    ) {
-                        FormatSubtitle(text = stringResource(R.string.suggested))
-                    }
-                }
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    val onClick = {
-                        isSuggestedFormatSelected = true
-                        selectedAudioOnlyFormats.clear()
-                        selectedVideoAudioFormat = NOT_SELECTED
-                        selectedVideoOnlyFormat = NOT_SELECTED
-                    }
-
-                    Row(
+                            Modifier.fillMaxWidth()
+                                .clickable {
+                                    saveThumbnail = !saveThumbnail
+                                    THUMBNAIL.updateBoolean(saveThumbnail)
+                                }
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        SuggestedFormatItem(
+                        Text(
+                            text = stringResource(R.string.save_thumbnail_file),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f),
-                            videoInfo = videoInfo,
-                            selected = isSuggestedFormatSelected,
-                            onClick = onClick,
                         )
+                        LaqtaCheckMark(checked = saveThumbnail)
                     }
                 }
             }
 
-            if (audioOnlyFormats.isNotEmpty())
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(top = 16.dp).padding(horizontal = 12.dp),
-                    ) {
-                        FormatSubtitle(
-                            text = stringResource(R.string.audio),
-                            color = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.weight(1f).padding(vertical = 4.dp),
-                        )
-
-                        ClickableTextAction(
-                            visible = audioOnlyItemLimit < audioOnlyFormats.size,
-                            text = stringResource(R.string.show_all_items, audioOnlyFormats.size),
-                        ) {
-                            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                            audioOnlyItemLimit = Int.MAX_VALUE
-                        }
-                    }
-                }
-
-            itemsIndexed(
-                audioOnlyFormats.subList(
-                    fromIndex = 0,
-                    toIndex = min(audioOnlyItemLimit, audioOnlyFormats.size),
-                )
-            ) { index, formatInfo ->
-                FormatItem(
-                    formatInfo = formatInfo,
-                    duration = duration,
-                    selected = selectedAudioOnlyFormats.contains(index),
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    outlineColor = MaterialTheme.colorScheme.secondary,
-                    onLongClick = { formatInfo.url.share() },
-                ) {
-                    if (selectedAudioOnlyFormats.contains(index)) {
-                        selectedAudioOnlyFormats.remove(index)
-                    } else {
-                        if (!mergeAudioStream) {
-                            selectedAudioOnlyFormats.clear()
-                        }
-                        isSuggestedFormatSelected = false
-                        selectedAudioOnlyFormats.add(index)
-                    }
-                }
-            }
-
-            if (!audioOnly) {
-                if (videoOnlyFormats.isNotEmpty())
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(top = 16.dp).padding(horizontal = 12.dp),
-                        ) {
-                            FormatSubtitle(
-                                text = stringResource(R.string.video_only),
-                                color = MaterialTheme.colorScheme.tertiary,
-                                modifier = Modifier.weight(1f).padding(vertical = 4.dp),
+            // Full-width amber CTA
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Column(modifier = Modifier.padding(top = 4.dp)) {
+                    LaqtaPrimaryButton(
+                        text = stringResource(R.string.start_download),
+                        icon = Icons.Outlined.FileDownload,
+                        enabled = hasSelection,
+                        onClick = {
+                            onDownloadPressed(
+                                FormatConfig(
+                                    formatList = formatList,
+                                    videoClips =
+                                        if (isClippingVideo) listOf(VideoClip(videoClipDuration))
+                                        else emptyList(),
+                                    splitByChapter = isSplittingVideo,
+                                    newTitle = videoTitle,
+                                    selectedSubtitles = selectedSubtitles,
+                                    selectedAutoCaptions = selectedAutoCaptions,
+                                )
                             )
-
-                            ClickableTextAction(
-                                visible = videoOnlyItemLimit < videoOnlyFormats.size,
-                                text =
-                                    stringResource(R.string.show_all_items, videoOnlyFormats.size),
-                            ) {
-                                hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                                videoOnlyItemLimit = Int.MAX_VALUE
-                            }
-                        }
-                    }
-                itemsIndexed(
-                    videoOnlyFormats.subList(0, min(videoOnlyItemLimit, videoOnlyFormats.size))
-                ) { index, formatInfo ->
-                    FormatItem(
-                        formatInfo = formatInfo,
-                        duration = duration,
-                        selected = selectedVideoOnlyFormat == index,
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                        outlineColor = MaterialTheme.colorScheme.tertiary,
-                        onLongClick = { formatInfo.url.share() },
-                    ) {
-                        selectedVideoOnlyFormat =
-                            if (selectedVideoOnlyFormat == index) NOT_SELECTED
-                            else {
-                                selectedVideoAudioFormat = NOT_SELECTED
-                                isSuggestedFormatSelected = false
-                                index
-                            }
-                    }
-                }
-            }
-            if (videoAudioFormats.isNotEmpty()) {
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(top = 16.dp).padding(horizontal = 12.dp),
-                    ) {
-                        FormatSubtitle(
-                            text = stringResource(R.string.video),
-                            modifier = Modifier.weight(1f).padding(vertical = 4.dp),
-                        )
-                        ClickableTextAction(
-                            visible = videoAudioItemLimit < videoAudioFormats.size,
-                            text = stringResource(R.string.show_all_items, videoAudioFormats.size),
-                        ) {
-                            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                            videoAudioItemLimit = Int.MAX_VALUE
-                        }
-                    }
-                }
-                itemsIndexed(
-                    videoAudioFormats.subList(0, min(videoAudioItemLimit, videoAudioFormats.size))
-                ) { index, formatInfo ->
-                    FormatItem(
-                        formatInfo = formatInfo,
-                        duration = duration,
-                        selected = selectedVideoAudioFormat == index,
-                        onLongClick = { formatInfo.url.share() },
-                    ) {
-                        selectedVideoAudioFormat =
-                            if (selectedVideoAudioFormat == index) NOT_SELECTED
-                            else {
-                                selectedAudioOnlyFormats.clear()
-                                selectedVideoOnlyFormat = NOT_SELECTED
-                                isSuggestedFormatSelected = false
-                                index
-                            }
-                    }
-                }
-            }
-
-            if (!audioOnly && audioOnlyFormats.isNotEmpty() && videoOnlyFormats.isNotEmpty())
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    PreferenceInfo(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-                        text = stringResource(R.string.abs_hint),
-                        applyPaddings = false,
+                        },
                     )
                 }
-            item { Spacer(modifier = Modifier.height(64.dp)) }
+            }
         }
     }
+
     if (showVideoClipDialog)
         VideoClipDialog(
             onDismissRequest = { showVideoClipDialog = false },
@@ -781,6 +987,90 @@ private fun FormatPageImpl(
                 showSubtitleSelectionDialog = false
             },
         )
+}
+
+private data class VideoChoice(val format: Format, val index: Int, val muxed: Boolean)
+
+@Composable
+private fun LaqtaFormatOptionCell(
+    label: String,
+    detail: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit = {},
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        modifier =
+            Modifier.fillMaxWidth()
+                .clip(shape)
+                .background(
+                    if (selected) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surfaceContainerHigh
+                )
+                .border(
+                    1.dp,
+                    if (selected) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.outlineVariant,
+                    shape,
+                )
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(horizontal = 4.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color =
+                if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
+        Text(
+            text = detail,
+            style =
+                MaterialTheme.typography.labelSmall.copy(
+                    fontFamily = com.junkfood.seal.ui.theme.LaqtaMonoFamily
+                ),
+            color =
+                if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun LaqtaCheckMark(checked: Boolean) {
+    val shape = RoundedCornerShape(6.dp)
+    Box(
+        modifier =
+            Modifier.size(20.dp)
+                .clip(shape)
+                .background(
+                    if (checked) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.surfaceContainer
+                )
+                .border(
+                    1.dp,
+                    if (checked) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.outline,
+                    shape,
+                ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (checked) {
+            Icon(
+                imageVector = Icons.Outlined.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(14.dp),
+            )
+        }
+    }
 }
 
 @Composable

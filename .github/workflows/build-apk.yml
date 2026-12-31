@@ -23,16 +23,53 @@ jobs:
           cache: 'gradle'
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
+
+      - name: Deduplicate string resources
+        run: |
+          python3 - <<'PY'
+          import glob, re
+          pattern = re.compile(r'<(string|plurals|string-array)\s+name="([^"]+)"', re.MULTILINE)
+          for path in glob.glob('app/src/main/res/values*/strings.xml'):
+              with open(path, encoding='utf-8') as f:
+                  text = f.read()
+              seen = set()
+              out = []
+              last = 0
+              removed = 0
+              for m in pattern.finditer(text):
+                  key = (m.group(1), m.group(2))
+                  if key in seen:
+                      # find the matching closing tag for this duplicate entry
+                      close = '</%s>' % m.group(1)
+                      end = text.find(close, m.end())
+                      if end == -1:
+                          continue
+                      end += len(close)
+                      # remove leading whitespace of the duplicated line
+                      line_start = text.rfind('\n', 0, m.start()) + 1
+                      out.append(text[last:line_start])
+                      last = end
+                      removed += 1
+                  else:
+                      seen.add(key)
+              out.append(text[last:])
+              if removed:
+                  with open(path, 'w', encoding='utf-8') as f:
+                      f.write(''.join(out))
+                  print(f'{path}: removed {removed} duplicate entries')
+          PY
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
       - name: Build arm64-v8a debug APK
-        run: ./gradlew assembleGenericDebug -PnoSplits --stacktrace
+        run: ./gradlew assembleGenericDebug -PnoSplits --console=plain
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
