@@ -30,7 +30,7 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
 
-      - name: Deduplicate all strings.xml files
+      - name: Fix resources and missing dp import
         run: |
           python3 - <<'EOF'
           import glob, xml.etree.ElementTree as ET
@@ -45,6 +45,19 @@ jobs:
                           root.remove(seen[key])
                       seen[key] = child
               tree.write(path, encoding="utf-8", xml_declaration=True)
+
+          about = "app/src/main/java/com/junkfood/seal/ui/page/settings/about/AboutPage.kt"
+          with open(about, "r", encoding="utf-8") as f:
+              src = f.read()
+          imp = "import androidx.compose.ui.unit.dp"
+          if imp not in src:
+              lines = src.splitlines(True)
+              for i, line in enumerate(lines):
+                  if line.startswith("package "):
+                      lines.insert(i + 1, imp + "\n")
+                      break
+              with open(about, "w", encoding="utf-8") as f:
+                  f.writelines(lines)
           EOF
 
       - name: Grant execute permission for gradlew
