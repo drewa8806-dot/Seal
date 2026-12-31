@@ -30,28 +30,28 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
 
-      - name: Deduplicate Arabic strings.xml
+      - name: Deduplicate all strings.xml files
         run: |
           python3 - <<'EOF'
-          import xml.etree.ElementTree as ET
-          path = "app/src/main/res/values-ar/strings.xml"
-          tree = ET.parse(path)
-          root = tree.getroot()
-          seen = {}
-          for child in list(root):
-              if child.tag == "string" and "name" in child.attrib:
-                  key = child.attrib["name"]
-                  if key in seen:
-                      root.remove(seen[key])
-                  seen[key] = child
-          tree.write(path, encoding="utf-8", xml_declaration=True)
+          import glob, xml.etree.ElementTree as ET
+          for path in glob.glob("app/src/main/res/values*/strings.xml"):
+              tree = ET.parse(path)
+              root = tree.getroot()
+              seen = {}
+              for child in list(root):
+                  if child.tag in ("string", "plurals", "string-array") and "name" in child.attrib:
+                      key = (child.tag, child.attrib["name"])
+                      if key in seen:
+                          root.remove(seen[key])
+                      seen[key] = child
+              tree.write(path, encoding="utf-8", xml_declaration=True)
           EOF
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
       - name: Build arm64-v8a debug APK
-        run: ./gradlew assembleGenericDebug -PnoSplits --stacktrace
+        run: ./gradlew assembleGenericDebug -PnoSplits --console=plain
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
